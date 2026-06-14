@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌐 Reddit 全球雷达 — 突破信息茧房</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0d1117;--bg-card:#161b22;--bg-hover:#21262d;
+  --red:#f78166;--blue:#58a6ff;--green:#3fb950;
+  --text:#e6edf3;--muted:#8b949e;--border:#30363d;--r:8px
+}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh;line-height:1.6;padding-bottom:36px}
+
+/* ── HEADER ── */
+header{background:#010409;border-bottom:1px solid var(--border);padding:12px 20px;position:sticky;top:0;z-index:100;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{font-family:'Noto Serif SC',serif;font-size:18px;font-weight:700;white-space:nowrap;flex-shrink:0}
+.tagline{color:var(--muted);font-size:12px;display:none}
+@media(min-width:700px){.tagline{display:block}}
+.search-bar{flex:1;display:flex;gap:8px;min-width:200px;max-width:480px;margin-left:auto}
+.search-input{flex:1;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);padding:7px 12px;color:var(--text);font-size:13px;outline:none;transition:border-color .2s}
+.search-input:focus{border-color:var(--blue)}
+.search-input::placeholder{color:var(--muted)}
+.btn{background:var(--blue);color:#0d1117;border:none;border-radius:var(--r);padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;transition:opacity .2s;white-space:nowrap}
+.btn:hover{opacity:.85}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-sm{padding:5px 10px;font-size:12px}
+.btn-red{background:var(--red)}
+.api-status{font-size:12px;color:var(--muted);cursor:pointer;display:flex;align-items:center;gap:5px;flex-shrink:0}
+.api-status:hover{color:var(--text)}
+
+/* ── TABS NAV ── */
+.tabs-nav{background:var(--bg-card);border-bottom:1px solid var(--border);padding:0 20px;display:flex;gap:2px;overflow-x:auto}
+.tab-btn{background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);padding:11px 14px;font-size:13px;cursor:pointer;white-space:nowrap;transition:color .2s,border-color .2s}
+.tab-btn:hover{color:var(--text)}
+.tab-btn.active{color:var(--blue);border-bottom-color:var(--blue)}
+
+/* ── LAYOUT ── */
+main{max-width:1200px;margin:0 auto;padding:20px}
+.tab-pane{display:none}.tab-pane.active{display:block}
+.section-title{font-family:'Noto Serif SC',serif;font-size:17px;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.live-badge{background:var(--red);color:#fff;font-size:10px;padding:2px 7px;border-radius:20px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.sep{height:1px;background:var(--border);margin:28px 0}
+
+/* ── CARDS GRID ── */
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-bottom:28px}
+.card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);padding:15px;cursor:pointer;transition:border-color .2s,transform .1s}
+.card:hover{border-color:var(--blue);transform:translateY(-1px)}
+.card.blind{border-color:rgba(247,129,102,.4)}
+.card.blind:hover{border-color:var(--red);box-shadow:0 0 18px rgba(247,129,102,.12)}
+.card-region{font-size:20px;margin-bottom:7px}
+.card-title{font-family:'Noto Serif SC',serif;font-size:14px;font-weight:600;line-height:1.45;margin-bottom:7px}
+.card-summary{font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:11px}
+.card-footer{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted)}
+.tag{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:20px;font-size:10px;font-weight:600}
+.tag-red{background:rgba(247,129,102,.12);color:var(--red);border:1px solid rgba(247,129,102,.3)}
+.tag-blue{background:rgba(88,166,255,.12);color:var(--blue);border:1px solid rgba(88,166,255,.3)}
+.ext-link{color:var(--blue);text-decoration:none;font-size:11px}
+.ext-link:hover{text-decoration:underline}
+
+/* ── REGION FILTER TABS ── */
+.region-tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+.rtab{background:var(--bg-card);border:1px solid var(--border);border-radius:20px;padding:4px 12px;font-size:12px;color:var(--muted);cursor:pointer;transition:all .2s}
+.rtab:hover{color:var(--text);border-color:var(--muted)}
+.rtab.active{background:var(--blue);border-color:var(--blue);color:#0d1117;font-weight:600}
+
+/* ── POST LIST ── */
+.post-list{display:flex;flex-direction:column;gap:7px}
+.post-item{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);padding:13px 15px;cursor:pointer;transition:all .2s}
+.post-item:hover{border-color:var(--blue);background:var(--bg-hover)}
+.post-region-label{font-size:11px;color:var(--muted);margin-bottom:3px}
+.post-title{font-size:13px;color:var(--text);line-height:1.45;margin-bottom:4px}
+.post-summary{font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:7px}
+.post-meta{display:flex;gap:10px;font-size:11px;color:var(--muted);flex-wrap:wrap;align-items:center}
+.post-meta .sub{color:var(--blue)}
+.post-meta .score{color:var(--red)}
+.stars{color:#e3b341}
+
+/* ── LOADING / ERROR / EMPTY ── */
+.loading{text-align:center;padding:40px;color:var(--muted)}
+.spinner{display:inline-block;width:28px;height:28px;border:3px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;margin-bottom:10px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.radar-ring{width:70px;height:70px;border:2px solid var(--border);border-radius:50%;margin:0 auto 14px;position:relative;animation:spin 3s linear infinite}
+.radar-ring::before{content:'';position:absolute;top:0;left:50%;width:50%;height:100%;background:conic-gradient(from 0deg,transparent 270deg,rgba(88,166,255,.4) 360deg);transform-origin:left center;border-radius:0 100% 100% 0}
+.scan-text{color:var(--blue);animation:blink 1s step-end infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.error-box{background:rgba(247,129,102,.08);border:1px solid rgba(247,129,102,.3);border-radius:var(--r);padding:14px;color:var(--red);font-size:13px;margin-bottom:14px}
+.empty{text-align:center;padding:50px 20px;color:var(--muted)}
+.empty-icon{font-size:44px;margin-bottom:12px}
+.empty-title{font-size:15px;margin-bottom:6px}
+.empty-sub{font-size:12px}
+
+/* ── HISTORY CONTROLS ── */
+.ctrl-box{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);padding:18px;margin-bottom:20px;display:flex;flex-direction:column;gap:14px}
+.year-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.year-lbl{font-size:12px;color:var(--muted);min-width:56px}
+.year-val{font-size:15px;font-weight:600;color:var(--blue);min-width:40px;text-align:center}
+input[type=range]{flex:1;accent-color:var(--blue);min-width:100px}
+.input-row{display:flex;gap:8px}
+.ctrl-input{flex:1;background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:7px 12px;color:var(--text);font-size:13px;outline:none}
+.ctrl-input:focus{border-color:var(--blue)}
+
+/* ── CANVAS ── */
+.chart-wrap{position:relative}
+canvas{width:100%;height:280px;border-radius:var(--r);background:var(--bg-card);border:1px solid var(--border)}
+.chart-legend{display:flex;gap:20px;margin-top:10px;font-size:12px;color:var(--muted)}
+
+/* ── API KEY MODAL ── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:999;padding:20px}
+.modal{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:28px;max-width:460px;width:100%}
+.modal-title{font-family:'Noto Serif SC',serif;font-size:19px;font-weight:700;margin-bottom:8px}
+.modal-desc{color:var(--muted);font-size:13px;margin-bottom:18px;line-height:1.65}
+.modal-input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:9px 12px;color:var(--text);font-size:13px;margin-bottom:10px;outline:none;font-family:monospace}
+.modal-input:focus{border-color:var(--blue)}
+.modal-note{font-size:11px;color:var(--muted);margin-bottom:18px;line-height:1.55}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end}
+
+/* ── STATUS BAR ── */
+.status-bar{position:fixed;bottom:0;left:0;right:0;background:#010409;border-top:1px solid var(--border);padding:5px 20px;font-size:11px;color:var(--muted);display:flex;gap:12px;align-items:center;z-index:90}
+.sdot{width:5px;height:5px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+
+/* ── RADAR DETAIL ── */
+.radar-region-block{margin-bottom:28px}
+.radar-region-title{font-size:15px;font-weight:600;color:var(--text);margin-bottom:10px;display:flex;align-items:center;gap:7px}
+
+/* scrollbar */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ API KEY MODAL ═══════════════ -->
+<div id="modalOverlay" class="overlay">
+  <div class="modal">
+    <div class="modal-title">🔑 配置 Anthropic API Key</div>
+    <div class="modal-desc">Reddit 全球雷达使用 Claude AI 实现中文智能摘要、话题分析和信息盲区识别。请输入你的 API Key 开始使用。</div>
+    <input type="password" id="apiKeyInput" class="modal-input" placeholder="sk-ant-api03-..." autocomplete="off">
+    <div class="modal-note">
+      🔒 Key 仅保存在本地 localStorage，不上传至任何服务器。<br>
+      获取 Key：<a href="https://console.anthropic.com" target="_blank" style="color:var(--blue)">console.anthropic.com</a>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-red btn-sm" onclick="skipKey()">跳过（仅浏览，无 AI 功能）</button>
+      <button class="btn btn-sm" onclick="saveKey()">开始使用</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ HEADER ═══════════════ -->
+<header>
+  <div>
+    <div class="logo">🌐 Reddit 全球雷达</div>
+    <div class="tagline">打破语言壁垒，发现你不知道自己不知道的世界</div>
+  </div>
+  <div class="search-bar">
+    <input type="text" id="searchInput" class="search-input" placeholder="用中文搜索 Reddit 热议话题..." onkeypress="if(event.key==='Enter')doSearch()">
+    <button class="btn" onclick="doSearch()">搜索</button>
+  </div>
+  <div class="api-status" onclick="document.getElementById('modalOverlay').style.display='flex'; document.getElementById('apiKeyInput').value=API_KEY">
+    <span id="apiIcon">⚙️</span><span id="apiLabel">设置 Key</span>
+  </div>
+</header>
+
+<!-- ═══════════════ TAB NAV ═══════════════ -->
+<nav class="tabs-nav">
+  <button class="tab-btn active" onclick="switchTab('hotspot',this)">📰 今日热点</button>
+  <button class="tab-btn" onclick="switchTab('radar',this)">🔴 地区雷达</button>
+  <button class="tab-btn" onclick="switchTab('history',this)">📅 历史回溯</button>
+  <button class="tab-btn" onclick="switchTab('trends',this)">📈 话题趋势</button>
+  <button class="tab-btn" id="searchTabBtn" onclick="switchTab('search',this)" style="display:none">🔍 搜索结果</button>
+</nav>
+
+<!-- ═══════════════ MAIN ═══════════════ -->
+<main>
+
+  <!-- ── TODAY'S HOT ── -->
+  <div id="pane-hotspot" class="tab-pane active">
+    <div class="section-title">🔴 今日全球信息盲区 <span class="live-badge">LIVE</span></div>
+    <div id="blindSpotCards" class="cards-grid">
+      <div class="loading" style="grid-column:1/-1">
+        <div class="radar-ring"></div>
+        <div>扫描全球信号中<span class="scan-text">...</span></div>
+      </div>
+    </div>
+
+    <div class="sep"></div>
+
+    <div class="section-title">📰 今日 Reddit 热帖（按地区）</div>
+    <div class="region-tabs">
+      <button class="rtab active" data-r="all" onclick="filterHot('all',this)">全部</button>
+      <button class="rtab" data-r="general" onclick="filterHot('general',this)">🌍 综合</button>
+      <button class="rtab" data-r="culture" onclick="filterHot('culture',this)">💬 文化</button>
+      <button class="rtab" data-r="northam" onclick="filterHot('northam',this)">🇺🇸 北美</button>
+      <button class="rtab" data-r="europe" onclick="filterHot('europe',this)">🇪🇺 欧洲</button>
+      <button class="rtab" data-r="asia" onclick="filterHot('asia',this)">🌏 亚洲</button>
+      <button class="rtab" data-r="oceania" onclick="filterHot('oceania',this)">🇦🇺 大洋洲</button>
+      <button class="rtab" data-r="mideast" onclick="filterHot('mideast',this)">🕌 中东</button>
+      <button class="rtab" data-r="africa" onclick="filterHot('africa',this)">🌍 非洲</button>
+      <button class="rtab" data-r="latam" onclick="filterHot('latam',this)">🌎 拉美</button>
+    </div>
+    <div id="dailyPosts">
+      <div class="loading"><div class="spinner"></div><div>加载今日热帖...</div></div>
+    </div>
+  </div>
+
+  <!-- ── RADAR DETAIL ── -->
+  <div id="pane-radar" class="tab-pane">
+    <div class="section-title">🌐 地区热点全景</div>
+    <div id="radarDetail">
+      <div class="loading"><div class="radar-ring"></div><div style="color:var(--muted)">正在从全球各地区收集信号...</div></div>
+    </div>
+  </div>
+
+  <!-- ── HISTORY ── -->
+  <div id="pane-history" class="tab-pane">
+    <div class="section-title">📅 历史热帖回溯</div>
+    <div class="ctrl-box">
+      <div class="year-row">
+        <span class="year-lbl">起始年份</span>
+        <input type="range" id="yearFrom" min="2005" max="2025" value="2020" oninput="syncYears()">
+        <span class="year-val" id="fromVal">2020</span>
+        <span class="year-lbl" style="text-align:right">结束年份</span>
+        <input type="range" id="yearTo" min="2005" max="2026" value="2026" oninput="syncYears()">
+        <span class="year-val" id="toVal">2026</span>
+      </div>
+      <div class="input-row">
+        <input type="text" id="histInput" class="ctrl-input" placeholder="输入中文关键词（AI 自动转换为英文）..." onkeypress="if(event.key==='Enter')doHistory()">
+        <button class="btn" onclick="doHistory()">搜索历史</button>
+      </div>
+    </div>
+    <div id="histResults">
+      <div class="empty"><div class="empty-icon">📚</div><div class="empty-title">输入关键词搜索 Reddit 历史帖子</div><div class="empty-sub">基于 Arctic Shift 数据库，覆盖 2005 年至今</div></div>
+    </div>
+  </div>
+
+  <!-- ── TRENDS ── -->
+  <div id="pane-trends" class="tab-pane">
+    <div class="section-title">📈 话题趋势曲线</div>
+    <div class="ctrl-box">
+      <div class="input-row">
+        <input type="text" id="trendInput" class="ctrl-input" placeholder="输入话题关键词（中文或英文）..." onkeypress="if(event.key==='Enter')doTrends()">
+        <button class="btn" onclick="doTrends()">分析趋势</button>
+      </div>
+    </div>
+    <div id="trendOutput">
+      <div class="empty"><div class="empty-icon">📊</div><div class="empty-title">输入话题查看 2010–2026 年讨论热度趋势</div></div>
+    </div>
+  </div>
+
+  <!-- ── SEARCH RESULTS ── -->
+  <div id="pane-search" class="tab-pane">
+    <div class="section-title">🔍 搜索结果</div>
+    <div id="searchMeta" style="color:var(--muted);font-size:13px;margin-bottom:10px"></div>
+    <div id="searchKeywords" style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px"></div>
+    <div id="searchResults">
+      <div class="empty"><div class="empty-icon">🔍</div><div class="empty-title">在顶部搜索框输入中文关键词</div></div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ═══════════════ STATUS BAR ═══════════════ -->
+<div class="status-bar">
+  <div class="sdot"></div>
+  <span id="statusTxt">就绪</span>
+  <span style="margin-left:auto;color:var(--border)">Reddit API · Arctic Shift · Claude AI</span>
+</div>
+
+<!-- ═══════════════ JAVASCRIPT ═══════════════ -->
+<script>
+// ─── CONFIG ───────────────────────────────────────────────
+let API_KEY = localStorage.getItem('rr_api_key') || '';
+
+const DAILY_REGIONS = {
+  general : { name:'综合', emoji:'🌍', subs:['worldnews','news','todayilearned','science'] },
+  culture : { name:'文化', emoji:'💬', subs:['AskReddit','explainlikeimfive'] },
+  northam : { name:'北美', emoji:'🇺🇸', subs:['canada','unitedkingdom'] },
+  europe  : { name:'欧洲', emoji:'🇪🇺', subs:['europe'] },
+  asia    : { name:'亚洲', emoji:'🌏', subs:['india','asia','japan'] },
+  oceania : { name:'大洋洲',emoji:'🇦🇺', subs:['australia'] },
+  mideast : { name:'中东', emoji:'🕌', subs:['middleeast'] },
+  africa  : { name:'非洲', emoji:'🌍', subs:['africa'] },
+  latam   : { name:'拉美', emoji:'🌎', subs:['latinamerica'] },
+};
+
+const RADAR_REGIONS = [
+  { key:'northam',   name:'北美', emoji:'🇺🇸', subs:['canada','unitedkingdom','europe'] },
+  { key:'southasia', name:'南亚', emoji:'🇮🇳', subs:['india','pakistan','bangladesh'] },
+  { key:'seasia',    name:'东南亚',emoji:'🌴', subs:['singapore','philippines','indonesia','Thailand'] },
+  { key:'eastasia',  name:'东亚', emoji:'🗾', subs:['japan','korea','taiwan'] },
+  { key:'mideast',   name:'中东', emoji:'🕌', subs:['saudiarabia','iran','israel'] },
+  { key:'africa',    name:'非洲', emoji:'🌍', subs:['africa','nigeria','southafrica'] },
+  { key:'latam',     name:'拉美', emoji:'🌎', subs:['argentina','brazil','mexico'] },
+  { key:'oceania',   name:'大洋洲',emoji:'🇦🇺', subs:['australia','newzealand'] },
+];
+
+// ─── STATE ────────────────────────────────────────────────
+const cache = {};            // URL → reddit data
+let hotData = {};            // region → posts[]
+let radarLoaded = false;
+let hotLoaded   = false;
+
+// ─── API KEY ──────────────────────────────────────────────
+function saveKey(){
+  const k = document.getElementById('apiKeyInput').value.trim();
+  if(!k){ alert('请输入 API Key'); return; }
+  API_KEY = k;
+  localStorage.setItem('rr_api_key', k);
+  document.getElementById('modalOverlay').style.display='none';
+  updateKeyUI();
+  boot();
+}
+function skipKey(){
+  document.getElementById('modalOverlay').style.display='none';
+  updateKeyUI();
+  boot();
+}
+function updateKeyUI(){
+  document.getElementById('apiIcon').textContent = API_KEY ? '✅' : '⚠️';
+  document.getElementById('apiLabel').textContent = API_KEY ? 'AI 已启用' : '无 AI';
+}
+
+// ─── CLAUDE API ───────────────────────────────────────────
+async function claude(system, user, maxT=1000){
+  if(!API_KEY) throw new Error('未配置 API Key');
+  const r = await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{
+      'Content-Type':'application/json',
+      'x-api-key': API_KEY,
+      'anthropic-version':'2023-06-01',
+      'anthropic-dangerous-direct-browser-access':'true'
+    },
+    body: JSON.stringify({ model:'claude-sonnet-4-6', max_tokens:maxT, system, messages:[{role:'user',content:user}] })
+  });
+  if(!r.ok){ const e=await r.json().catch(()=>({})); throw new Error(e.error?.message||`Claude ${r.status}`); }
+  return (await r.json()).content[0].text;
+}
+
+async function toRedditTerms(zh){
+  const t = await claude(
+    `你是跨文化信息分析师。将中文话题转换为Reddit英语用户实际使用的搜索词（考虑文化差异）。
+只返回JSON数组，例如["quiet quitting","anti-work","NEET"]，无其他文字。`,
+    `中文话题：${zh}`
+  );
+  try{ return JSON.parse(t); }
+  catch{ const m=t.match(/\[.*?\]/s); return m?JSON.parse(m[0]):[zh]; }
+}
+
+async function batchSummarize(posts){
+  if(!API_KEY || !posts.length) return {};
+  const inp = posts.slice(0,20).map((p,i)=>
+    `[${i}]id:${p.id}\n标题:${p.title}\n摘录:${(p.selftext||'').slice(0,200)}`
+  ).join('\n---\n');
+  const t = await claude(
+    `你是为中文读者提炼英语内容的新闻编辑。对每个帖子生成50字以内中文摘要和1-5星价值评分。
+返回JSON数组，每项:{id,summary_zh,stars}，只返回JSON。`,
+    inp, 2000
+  );
+  try{
+    const arr = JSON.parse(t.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim());
+    const m={};
+    arr.forEach(x=>{ m[x.id]=x; });
+    return m;
+  }catch{ return {}; }
+}
+
+async function findBlindSpots(regionPosts){
+  if(!API_KEY) return [];
+  const inp = regionPosts.map(r=>
+    `【${r.emoji}${r.name}】\n${r.posts.map(p=>`- ${p.title} | ${p.url}`).join('\n')}`
+  ).join('\n\n');
+  const t = await claude(
+    `你是全球信息分析师，专门识别中文互联网用户的信息盲区。
+分析各地区Reddit热帖，选出6个在中国社交媒体鲜有讨论、对中文用户最有价值的话题。
+返回JSON数组，每项:{region_emoji,region_name,title_zh,summary_zh,blind_score(1-5),url}。
+只返回JSON数组，不要markdown块。`,
+    inp, 2000
+  );
+  try{
+    const arr = JSON.parse(t.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim());
+    return arr.sort((a,b)=>b.blind_score-a.blind_score).slice(0,6);
+  }catch(e){ console.warn('blind spot parse fail',e,t); return []; }
+}
+
+// ─── REDDIT API ───────────────────────────────────────────
+async function redditFetch(path){
+  if(cache[path]) return cache[path];
+  for(let i=0;i<3;i++){
+    try{
+      const r = await fetch(`https://www.reddit.com${path}`,{headers:{Accept:'application/json'}});
+      if(r.status===429){ await sleep(2000*(i+1)); continue; }
+      if(!r.ok) throw new Error(r.status);
+      const d = await r.json();
+      cache[path]=d; return d;
+    }catch(e){ if(i===2) throw e; await sleep(800); }
+  }
+}
+
+async function subHot(sub, n=5){
+  try{
+    const d = await redditFetch(`/r/${sub}/hot.json?limit=${n}`);
+    return (d.data?.children||[]).map(c=>({
+      id: c.data.id,
+      title: c.data.title,
+      selftext: c.data.selftext||'',
+      score: c.data.score,
+      url: `https://reddit.com${c.data.permalink}`,
+      subreddit: c.data.subreddit,
+      created: c.data.created_utc,
+      num_comments: c.data.num_comments,
+    }));
+  }catch(e){ console.warn(`r/${sub}:`,e.message); return []; }
+}
+
+async function redditSearch(kw, n=10){
+  try{
+    const d = await redditFetch(`/search.json?q=${encodeURIComponent(kw)}&sort=top&limit=${n}&t=month`);
+    return (d.data?.children||[]).map(c=>({
+      id:c.data.id, title:c.data.title, selftext:c.data.selftext||'',
+      score:c.data.score, url:`https://reddit.com${c.data.permalink}`,
+      subreddit:c.data.subreddit, created:c.data.created_utc, num_comments:c.data.num_comments,
+    }));
+  }catch(e){ console.warn(`search "${kw}":`,e.message); return []; }
+}
+
+// ─── ARCTIC SHIFT API ─────────────────────────────────────
+async function arcticSearch(q, fromY, toY, limit=20){
+  const after  = Math.floor(new Date(`${fromY}-01-01`).getTime()/1000);
+  const before = Math.floor(new Date(`${toY}-12-31`).getTime()/1000);
+  const url = `https://arctic-shift.photon-reddit.com/api/posts/search?q=${encodeURIComponent(q)}&after=${after}&before=${before}&sort=score&limit=${limit}`;
+  const r = await fetch(url);
+  if(!r.ok) throw new Error(`Arctic Shift ${r.status}`);
+  const d = await r.json();
+  return (d.data||[]).map(p=>({
+    id:p.id, title:p.title, selftext:p.selftext||'',
+    score:p.score, subreddit:p.subreddit, created:p.created_utc,
+    url: p.url||`https://reddit.com/r/${p.subreddit}/comments/${p.id}`,
+    num_comments:p.num_comments||0,
+  }));
+}
+
+async function arcticCount(q, year){
+  try{
+    const posts = await arcticSearch(q, year, year, 100);
+    const avg = posts.length ? posts.reduce((s,p)=>s+(p.score||0),0)/posts.length : 0;
+    return { count:posts.length, avg:Math.round(avg) };
+  }catch{ return {count:0,avg:0}; }
+}
+
+// ─── MODULE: RADAR ────────────────────────────────────────
+async function loadRadar(){
+  if(radarLoaded) return;
+  setStatus('扫描全球 Reddit 信号中...');
+  try{
+    const regionPosts=[];
+    // fetch in batches of 3 to avoid overwhelming browser
+    for(let i=0;i<RADAR_REGIONS.length;i+=3){
+      const batch = RADAR_REGIONS.slice(i,i+3);
+      const results = await Promise.all(batch.map(async rr=>{
+        const all = await Promise.all(rr.subs.map(s=>subHot(s,5)));
+        return { ...rr, posts: all.flat().filter(p=>p.title).slice(0,12) };
+      }));
+      regionPosts.push(...results);
+      setStatus(`已扫描 ${Math.min(i+3,RADAR_REGIONS.length)}/${RADAR_REGIONS.length} 个地区...`);
+    }
+    // render detailed radar view
+    renderRadarDetail(regionPosts);
+    // blind spots
+    setStatus('Claude AI 分析信息盲区...');
+    const spots = await findBlindSpots(regionPosts);
+    renderBlindSpots(spots);
+    radarLoaded = true;
+    setStatus('地区雷达扫描完成 ✓');
+  }catch(e){
+    console.error(e);
+    document.getElementById('blindSpotCards').innerHTML=`<div class="error-box" style="grid-column:1/-1">雷达加载失败: ${esc(e.message)}</div>`;
+    document.getElementById('radarDetail').innerHTML=`<div class="error-box">雷达加载失败: ${esc(e.message)}</div>`;
+    setStatus('雷达加载失败');
+  }
+}
+
+function renderBlindSpots(spots){
+  const el = document.getElementById('blindSpotCards');
+  if(!spots.length){
+    el.innerHTML = API_KEY
+      ? `<div style="grid-column:1/-1;color:var(--muted);text-align:center;padding:30px">暂未识别出显著盲区</div>`
+      : `<div class="error-box" style="grid-column:1/-1">⚠️ 需配置 API Key 才能生成信息盲区分析 <a href="#" onclick="document.getElementById('modalOverlay').style.display='flex';return false" style="color:var(--blue);margin-left:8px">立即配置</a></div>`;
+    return;
+  }
+  el.innerHTML = spots.map(s=>`
+    <div class="card blind" onclick="window.open('${s.url||'#'}','_blank')">
+      <div class="card-region">${s.region_emoji||'🌍'} ${s.region_name||''}</div>
+      <div class="card-title">${esc(s.title_zh||'')}</div>
+      <div class="card-summary">${esc(s.summary_zh||'')}</div>
+      <div class="card-footer">
+        <span class="tag tag-red">🔴 盲区 ${'★'.repeat(Math.min(5,s.blind_score||0))}</span>
+        <a href="${s.url||'#'}" target="_blank" class="ext-link" onclick="event.stopPropagation()">查看原帖 ↗</a>
+      </div>
+    </div>`).join('');
+}
+
+function renderRadarDetail(regionPosts){
+  document.getElementById('radarDetail').innerHTML = regionPosts.map(rr=>`
+    <div class="radar-region-block">
+      <div class="radar-region-title">${rr.emoji} ${rr.name}</div>
+      <div class="post-list">
+        ${rr.posts.slice(0,5).map(p=>`
+          <div class="post-item" onclick="window.open('${p.url}','_blank')">
+            <div class="post-title">${esc(p.title)}</div>
+            <div class="post-meta">
+              <span class="sub">r/${p.subreddit}</span>
+              <span class="score">▲ ${fmt(p.score)}</span>
+              <span>💬 ${p.num_comments}</span>
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>
+    <div class="sep"></div>`).join('');
+}
+
+// ─── MODULE: DAILY HOT ────────────────────────────────────
+async function loadDailyHot(){
+  if(hotLoaded) return;
+  setStatus('加载今日热帖...');
+  try{
+    const all=[];
+    for(const [key,info] of Object.entries(DAILY_REGIONS)){
+      const res = await Promise.all(info.subs.map(s=>subHot(s,5)));
+      const posts = res.flat().filter(p=>p.title).map(p=>({...p,rKey:key,rName:info.name,rEmoji:info.emoji}));
+      hotData[key]=posts;
+      all.push(...posts);
+    }
+    hotData['all']=all;
+    // try to get AI summaries for top 20
+    if(API_KEY){
+      setStatus('Claude AI 生成摘要...');
+      const sm = await batchSummarize(all.slice(0,20));
+      all.forEach(p=>{ if(sm[p.id]){p.summary_zh=sm[p.id].summary_zh; p.stars=sm[p.id].stars;} });
+    }
+    filterHot('all', document.querySelector('.rtab[data-r="all"]'));
+    hotLoaded=true;
+    setStatus('今日热帖加载完成 ✓');
+  }catch(e){
+    document.getElementById('dailyPosts').innerHTML=`<div class="error-box">热帖加载失败: ${esc(e.message)}</div>`;
+    setStatus('热帖加载失败');
+  }
+}
+
+function filterHot(key, btn){
+  // update active button
+  if(btn){ document.querySelectorAll('.rtab').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); }
+  const posts = hotData[key] || hotData['all'] || [];
+  renderPostList(posts, 'dailyPosts');
+}
+
+function renderPostList(posts, containerId){
+  const el=document.getElementById(containerId);
+  if(!posts.length){ el.innerHTML=`<div class="empty"><div class="empty-icon">📭</div><div class="empty-title">暂无数据</div></div>`; return; }
+  el.innerHTML=`<div class="post-list">${posts.slice(0,30).map(p=>`
+    <div class="post-item" onclick="window.open('${p.url}','_blank')">
+      ${p.rName?`<div class="post-region-label">${p.rEmoji} ${p.rName}</div>`:''}
+      <div class="post-title">${esc(p.title)}</div>
+      ${p.summary_zh?`<div class="post-summary">${esc(p.summary_zh)}</div>`:''}
+      <div class="post-meta">
+        <span class="sub">r/${p.subreddit}</span>
+        <span class="score">▲ ${fmt(p.score)}</span>
+        <span>💬 ${p.num_comments||0}</span>
+        ${p.stars?`<span class="stars">${'★'.repeat(p.stars)}${'☆'.repeat(5-p.stars)}</span>`:''}
+        <span>${ago(p.created)}</span>
+      </div>
+    </div>`).join('')}</div>`;
+}
+
+// ─── MODULE: SEARCH ───────────────────────────────────────
+async function doSearch(){
+  const q = document.getElementById('searchInput').value.trim();
+  if(!q) return;
+  document.getElementById('searchTabBtn').style.display='';
+  switchTab('search', document.getElementById('searchTabBtn'));
+  document.getElementById('searchMeta').textContent=`搜索：${q}`;
+  document.getElementById('searchKeywords').innerHTML='';
+  document.getElementById('searchResults').innerHTML='<div class="loading"><div class="spinner"></div><div>AI 分析搜索词...</div></div>';
+  try{
+    setStatus(`搜索 "${q}"...`);
+    let kws=[q];
+    if(API_KEY){ kws=await toRedditTerms(q); }
+    document.getElementById('searchKeywords').innerHTML=kws.map(k=>`<span class="tag tag-blue">${esc(k)}</span>`).join('');
+    setStatus('搜索 Reddit...');
+    const res = await Promise.all(kws.map(k=>redditSearch(k,10)));
+    const seen=new Set();
+    const posts=res.flat().filter(p=>{ if(seen.has(p.id))return false; seen.add(p.id); return true; });
+    if(API_KEY && posts.length){
+      setStatus('Claude AI 评分和摘要...');
+      const sm=await batchSummarize(posts);
+      posts.forEach(p=>{ if(sm[p.id]){p.summary_zh=sm[p.id].summary_zh; p.stars=sm[p.id].stars;} });
+      posts.sort((a,b)=>(b.stars||0)-(a.stars||0)||(b.score-a.score));
+    }
+    document.getElementById('searchMeta').textContent=`搜索 "${q}" · 找到 ${posts.length} 个结果`;
+    renderPostList(posts.slice(0,15),'searchResults');
+    setStatus(`搜索完成，共 ${posts.length} 条结果`);
+  }catch(e){
+    document.getElementById('searchResults').innerHTML=`<div class="error-box">搜索失败: ${esc(e.message)}</div>`;
+    setStatus('搜索失败');
+  }
+}
+
+// ─── MODULE: HISTORY ──────────────────────────────────────
+function syncYears(){
+  const f=+document.getElementById('yearFrom').value, t=+document.getElementById('yearTo').value;
+  if(f>t) document.getElementById('yearTo').value=f;
+  document.getElementById('fromVal').textContent=document.getElementById('yearFrom').value;
+  document.getElementById('toVal').textContent=document.getElementById('yearTo').value;
+}
+
+async function doHistory(){
+  const q=document.getElementById('histInput').value.trim();
+  if(!q) return;
+  const fromY=+document.getElementById('yearFrom').value, toY=+document.getElementById('yearTo').value;
+  const el=document.getElementById('histResults');
+  el.innerHTML='<div class="loading"><div class="spinner"></div><div>搜索历史帖子...</div></div>';
+  try{
+    setStatus(`历史搜索 "${q}" (${fromY}–${toY})...`);
+    let sq=q;
+    if(API_KEY && /[一-龥]/.test(q)){ const t=await toRedditTerms(q); sq=t[0]||q; }
+    const posts=await arcticSearch(sq,fromY,toY,20);
+    if(!posts.length){ el.innerHTML=`<div class="empty"><div class="empty-icon">🔍</div><div class="empty-title">未找到结果</div><div class="empty-sub">尝试扩大时间范围或更换关键词</div></div>`; return; }
+    if(API_KEY){
+      setStatus('AI 生成摘要...');
+      const sm=await batchSummarize(posts);
+      posts.forEach(p=>{ if(sm[p.id]) p.summary_zh=sm[p.id].summary_zh; });
+    }
+    el.innerHTML=`<div style="color:var(--muted);font-size:12px;margin-bottom:12px">找到 ${posts.length} 条历史帖子 · 搜索词: ${esc(sq)}</div>`
+      +`<div class="post-list">${posts.map(p=>`
+        <div class="post-item" onclick="window.open('${p.url}','_blank')">
+          <div class="post-title">${esc(p.title)}</div>
+          ${p.summary_zh?`<div class="post-summary">${esc(p.summary_zh)}</div>`:''}
+          <div class="post-meta">
+            <span class="sub">r/${p.subreddit}</span>
+            <span class="score">▲ ${fmt(p.score)}</span>
+            <span>💬 ${p.num_comments||0}</span>
+            <span>📅 ${new Date(p.created*1000).getFullYear()}</span>
+          </div>
+        </div>`).join('')}</div>`;
+    setStatus(`历史搜索完成，共 ${posts.length} 条`);
+  }catch(e){
+    el.innerHTML=`<div class="error-box">搜索失败: ${esc(e.message)}<br><small>Arctic Shift API 可能暂时不可用</small></div>`;
+    setStatus('历史搜索失败');
+  }
+}
+
+// ─── MODULE: TRENDS ───────────────────────────────────────
+async function doTrends(){
+  const q=document.getElementById('trendInput').value.trim();
+  if(!q) return;
+  const el=document.getElementById('trendOutput');
+  el.innerHTML='<div class="loading"><div class="spinner"></div><div>查询 2010–2026 年趋势数据...</div></div>';
+  try{
+    setStatus(`分析趋势: "${q}"...`);
+    let sq=q;
+    if(API_KEY && /[一-龥]/.test(q)){ const t=await toRedditTerms(q); sq=t[0]||q; }
+    const years=Array.from({length:17},(_,i)=>2010+i);
+    setStatus('逐年查询 Arctic Shift...');
+    const data=await Promise.all(years.map(y=>arcticCount(sq,y)));
+    const pts=years.map((y,i)=>({year:y,...data[i]}));
+    el.innerHTML=`
+      <div style="color:var(--muted);font-size:12px;margin-bottom:12px">话题: <strong style="color:var(--blue)">${esc(sq)}</strong></div>
+      <div class="chart-wrap"><canvas id="tc" width="1200" height="400"></canvas></div>
+      <div class="chart-legend">
+        <span style="color:var(--blue)">━ 帖子数量</span>
+        <span style="color:var(--red)">╌ 平均评分</span>
+      </div>`;
+    drawChart(pts);
+    setStatus('趋势分析完成 ✓');
+  }catch(e){
+    el.innerHTML=`<div class="error-box">趋势分析失败: ${esc(e.message)}</div>`;
+    setStatus('趋势分析失败');
+  }
+}
+
+function drawChart(pts){
+  const cv=document.getElementById('tc');
+  const ctx=cv.getContext('2d');
+  const W=cv.width,H=cv.height;
+  const P={t:30,r:30,b:55,l:65};
+  const cW=W-P.l-P.r, cH=H-P.t-P.b;
+  const maxC=Math.max(...pts.map(p=>p.count),1);
+  const maxA=Math.max(...pts.map(p=>p.avg),1);
+
+  ctx.fillStyle='#161b22'; ctx.fillRect(0,0,W,H);
+  // grid
+  ctx.strokeStyle='#21262d'; ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){
+    const y=P.t+(cH/4)*i;
+    ctx.beginPath(); ctx.moveTo(P.l,y); ctx.lineTo(W-P.r,y); ctx.stroke();
+    ctx.fillStyle='#58a6ff'; ctx.font='20px sans-serif'; ctx.textAlign='right';
+    ctx.fillText(Math.round(maxC/4*(4-i)),P.l-8,y+6);
+  }
+  // x labels
+  ctx.fillStyle='#8b949e'; ctx.textAlign='center';
+  pts.forEach((p,i)=>{
+    const x=P.l+(cW/(pts.length-1))*i;
+    ctx.fillText(p.year,x,H-10);
+  });
+  // count line
+  ctx.strokeStyle='#58a6ff'; ctx.lineWidth=3; ctx.lineJoin='round';
+  ctx.beginPath();
+  pts.forEach((p,i)=>{
+    const x=P.l+(cW/(pts.length-1))*i;
+    const y=P.t+cH-(p.count/maxC)*cH;
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+  // dots
+  pts.forEach((p,i)=>{
+    const x=P.l+(cW/(pts.length-1))*i;
+    const y=P.t+cH-(p.count/maxC)*cH;
+    ctx.fillStyle='#58a6ff'; ctx.beginPath(); ctx.arc(x,y,5,0,Math.PI*2); ctx.fill();
+  });
+  // avg line
+  ctx.strokeStyle='#f78166'; ctx.lineWidth=2; ctx.setLineDash([8,4]);
+  ctx.beginPath();
+  pts.forEach((p,i)=>{
+    const x=P.l+(cW/(pts.length-1))*i;
+    const y=P.t+cH-(p.avg/maxA)*cH;
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  });
+  ctx.stroke(); ctx.setLineDash([]);
+  pts.forEach((p,i)=>{
+    const x=P.l+(cW/(pts.length-1))*i;
+    const y=P.t+cH-(p.avg/maxA)*cH;
+    ctx.fillStyle='#f78166'; ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fill();
+  });
+}
+
+// ─── TAB SWITCHING ────────────────────────────────────────
+function switchTab(name, btn){
+  document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+  document.getElementById('pane-'+name).classList.add('active');
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  // lazy load radar detail tab
+  if(name==='radar' && !radarLoaded){
+    // data already loading from boot, just wait
+  }
+}
+
+// ─── UTILS ────────────────────────────────────────────────
+function esc(s){
+  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function fmt(n){ return n>=1000?(n/1000).toFixed(1)+'k':(n||0).toString(); }
+function ago(ts){
+  const d=(Date.now()/1000)-ts;
+  if(d<3600) return `${Math.floor(d/60)} 分钟前`;
+  if(d<86400) return `${Math.floor(d/3600)} 小时前`;
+  return `${Math.floor(d/86400)} 天前`;
+}
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+function setStatus(t){ document.getElementById('statusTxt').textContent=t; }
+
+// ─── BOOT ─────────────────────────────────────────────────
+function boot(){
+  updateKeyUI();
+  // run both in parallel
+  loadRadar().catch(console.error);
+  loadDailyHot().catch(console.error);
+}
+
+// ─── INIT ─────────────────────────────────────────────────
+if(API_KEY){
+  document.getElementById('modalOverlay').style.display='none';
+  boot();
+} else {
+  document.getElementById('modalOverlay').style.display='flex';
+}
+</script>
+</body>
+</html>
